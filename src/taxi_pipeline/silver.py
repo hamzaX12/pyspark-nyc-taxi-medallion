@@ -7,16 +7,17 @@ SILVER = ROOT / "data" / "silver"
 QUARANTINE = ROOT / "data" / "quarantine"
 MONEY = "decimal(10,2)"
 
-RULES = {
-    "null_timestamp": F.col("pickup_ts").isNull() | F.col("dropoff_ts").isNull(),
-    "dropoff_not_after_pickup": F.col("trip_duration_min") <= 0,
-    "duration_over_6h": F.col("trip_duration_min") > 360,
-    "pickup_outside_period": (F.col("pickup_ts") < "2024-01-01") | (F.col("pickup_ts") >= "2024-02-01"),
-    "distance_not_positive": F.col("trip_distance") <= 0,
-    "fare_not_positive": F.col("fare_amount") <= 0,
-    "total_not_positive": F.col("total_amount") <= 0,
-    "zone_id_null": F.col("pickup_zone_id").isNull() | F.col("dropoff_zone_id").isNull(),
-}
+def get_rules() -> dict:
+    return {
+        "null_timestamp": F.col("pickup_ts").isNull() | F.col("dropoff_ts").isNull(),
+        "dropoff_not_after_pickup": F.col("trip_duration_min") <= 0,
+        "duration_over_6h": F.col("trip_duration_min") > 360,
+        "pickup_outside_period": (F.col("pickup_ts") < "2024-01-01") | (F.col("pickup_ts") >= "2024-02-01"),
+        "distance_not_positive": F.col("trip_distance") <= 0,
+        "fare_not_positive": F.col("fare_amount") <= 0,
+        "total_not_positive": F.col("total_amount") <= 0,
+        "zone_id_null": F.col("pickup_zone_id").isNull() | F.col("dropoff_zone_id").isNull(),
+    }
 
 
 def rename_and_type(df: DataFrame) -> DataFrame:
@@ -56,7 +57,7 @@ def add_derived(df: DataFrame) -> DataFrame:
 
 def flag_quality(df: DataFrame) -> DataFrame:
     """Add reject_reasons: the list of rule names the row fails (empty list = valid)."""
-    checks = [F.when(cond, F.lit(name)) for name, cond in RULES.items()]
+    checks = [F.when(cond, F.lit(name)) for name, cond in get_rules().items()]
     return df.withColumn("reject_reasons", F.filter(F.array(*checks), lambda x: x.isNotNull()))
 
 
