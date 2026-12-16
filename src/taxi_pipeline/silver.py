@@ -1,17 +1,17 @@
 from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
 
-from taxi_pipeline.bronze import BRONZE, ROOT, get_spark
+from taxi_pipeline.config import BRONZE, MAX_TRIP_MINUTES, QUARANTINE, SILVER
+from taxi_pipeline.utils import get_logger, get_spark
 
-SILVER = ROOT / "data" / "silver"
-QUARANTINE = ROOT / "data" / "quarantine"
+log = get_logger(__name__)
 MONEY = "decimal(10,2)"
 
 def get_rules() -> dict:
     return {
         "null_timestamp": F.col("pickup_ts").isNull() | F.col("dropoff_ts").isNull(),
         "dropoff_not_after_pickup": F.col("trip_duration_min") <= 0,
-        "duration_over_6h": F.col("trip_duration_min") > 360,
+        "duration_over_6h": F.col("trip_duration_min") > MAX_TRIP_MINUTES,
         "pickup_outside_period": (F.col("pickup_ts") < "2024-01-01") | (F.col("pickup_ts") >= "2024-02-01"),
         "distance_not_positive": F.col("trip_distance") <= 0,
         "fare_not_positive": F.col("fare_amount") <= 0,
@@ -86,8 +86,9 @@ def main() -> None:
     n_bronze = bronze.count()
     n_valid = spark.read.parquet((SILVER / "yellow_trips").as_posix()).count()
     n_rejected = spark.read.parquet((QUARANTINE / "yellow_trips_rejected").as_posix()).count()
-    print(f"bronze: {n_bronze:,} | silver: {n_valid:,} | quarantine: {n_rejected:,}")
-    print(f"reconciled: {n_bronze == n_valid + n_rejected}")
+    log.info("bronze: %s | silver: %s | quarantine: %s", f"{n_bronze:,}", f"{n_valid:,}", f"{n_rejected:,}")
+    if n_bronze != n_valid + n_rejected:
+        raise RuntimeError("Reconciliation failed: rows were lost or duplicated")
     spark.stop()
 
 

@@ -1,10 +1,9 @@
 from pyspark.sql import DataFrame, SparkSession, Window
 from pyspark.sql import functions as F
 
-from taxi_pipeline.bronze import BRONZE, ROOT, get_spark
-from taxi_pipeline.silver import SILVER
+from taxi_pipeline.config import BRONZE, GOLD, SILVER
+from taxi_pipeline.utils import get_spark
 
-GOLD = ROOT / "data" / "gold"
 
 
 def read_zones(spark: SparkSession) -> DataFrame:

@@ -1,25 +1,12 @@
-from pathlib import Path
+
 
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
-ROOT = Path(__file__).resolve().parents[2]
-RAW = ROOT / "data" / "raw"
-BRONZE = ROOT / "data" / "bronze"
+from taxi_pipeline.config import BRONZE, RAW
+from taxi_pipeline.utils import get_logger, get_spark
 
-
-def get_spark(app_name: str = "taxi-medallion") -> SparkSession:
-    spark = (
-        SparkSession.builder
-        .appName(app_name)
-        .master("local[*]")
-        .config("spark.driver.memory", "4g")
-        .config("spark.sql.shuffle.partitions", "8")
-        .getOrCreate()
-    )
-    spark.sparkContext.setLogLevel("ERROR")
-    return spark
-
+log = get_logger(__name__)
 
 def add_metadata(df: DataFrame) -> DataFrame:
     """Bronze rule: no cleaning, only add lineage columns."""
@@ -52,8 +39,7 @@ def main() -> None:
     # Verification: bronze must contain exactly what raw contained
     raw_count = spark.read.parquet((RAW / "yellow_tripdata_2024-01.parquet").as_posix()).count()
     bronze_count = spark.read.parquet((BRONZE / "yellow_trips").as_posix()).count()
-    print(f"raw rows: {raw_count:,} | bronze rows: {bronze_count:,} | match: {raw_count == bronze_count}")
-
+    log.info("raw rows: %s | bronze rows: %s | match: %s", f"{raw_count:,}", f"{bronze_count:,}", raw_count == bronze_count)
     spark.read.parquet((BRONZE / "taxi_zones").as_posix()).show(5, truncate=False)
     spark.stop()
 
